@@ -5,7 +5,7 @@ const ROLES={admin:'Адмін',mentor:'Ментор',student:'Студент'};
 const $=s=>document.querySelector(s);
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const num=v=>typeof v==='number'&&isFinite(v)?v:null;
-const st={phase:'boot',role:'',email:'',sidSelf:null,cur:null,students:[],scores:{},reviews:[],users:[],canWrite:false,canEdit:false,view:'students',sid:null,block:null,mode:'m',filter:'all',open:null,pb:null,tx:null,editing:false,arm:null,d:{},ld:{},err:'',timeout:false};
+const st={phase:'boot',role:'',email:'',sidSelf:null,cur:null,students:[],scores:{},reviews:[],users:[],canWrite:false,canEdit:false,view:'students',sid:null,block:null,mode:'m',filter:'all',open:null,pb:null,tx:null,apps:[],appSid:'all',appEdit:null,editing:false,arm:null,d:{},ld:{},err:'',timeout:false};
 let db=null,auth=null,FV=null,unsubs=[],chain=Promise.resolve(),timer=null;
 const dv=(id,def)=>id in st.d?st.d[id]:def;
 const today=()=>new Date().toISOString().slice(0,10);
@@ -21,6 +21,32 @@ function overall(sc,k){const bs=blocks().filter(b=>b.topics.length);if(!bs.lengt
 function status(sc){const ps=blocks().filter(b=>b.topics.length).map(b=>blockPct(b,sc,'m'));if(ps.length&&ps.every(p=>p>=70))return['Готовий до співбесіди','p-ok'];if(ps.every(p=>p===0))return['Старт','p-new'];return['Навчається','p-mid']}
 function groupT(ts){const m=[];for(const t of ts){const g=t.g||'',l=m[m.length-1];if(!l||l[0]!==g)m.push([g,[]]);m[m.length-1][1].push(t)}return m}
 const infoH=t=>`<div class="info">${t.rec?`<p><b>Що вивчити.</b> ${esc(t.rec)}</p>`:''}${t.task?`<p><b>Практика.</b> ${esc(t.task)}</p>`:''}</div>`;
+const STG=[['hr','HR'],['tech','Technical'],['mgr','Manager']];
+const SST={'':'—',sched:'Записано',pass:'Пройдено',fail:'Відмова'};
+const TST={'':'—',got:'Отримано',sent:'Надіслано',pass:'Прийнято',fail:'Не прийнято'};
+const RES={'':'В процесі',offer:'Офер',reject:'Відмова',noresp:'Без відповіді',closed:'Закрита'};
+const FMT=['Remote','Гібрид','Офіс'];
+const fdtm=s=>{const m=/^(\d{4})-(\d{2})-(\d{2})(?:T(\d{2}:\d{2}))?/.exec(s||'');return m?`${m[3]}.${m[2]}${m[4]?' '+m[4]:''}`:''};
+const stOf=(a,k)=>((a.st||{})[k])||{};
+const nextIv=a=>STG.filter(([k])=>stOf(a,k).s==='sched').map(([k,l])=>({k,l,d:stOf(a,k).d||''})).sort((x,y)=>String(x.d||'9').localeCompare(String(y.d||'9')))[0]||null;
+{const css=document.createElement('style');css.textContent=`.atab{border-collapse:collapse;width:100%;min-width:1060px;font-size:14px}
+.atab th{text-align:left;font-size:12px;color:var(--mute);font-weight:600;padding:8px 10px 8px 0;border-bottom:2px solid var(--ink);white-space:nowrap}
+.atab td{padding:10px 10px 10px 0;border-bottom:1px solid var(--line);vertical-align:top}
+.atab tr.ed>td{background:var(--band);padding:14px}
+.co b{display:block;font-size:15px;line-height:1.3}.co span{display:block;color:var(--mute);font-size:13px}.co a{color:var(--acc);font-size:13px}
+.chip{display:inline-block;padding:3px 9px;border-radius:99px;font-size:12px;font-weight:600;white-space:nowrap;color:var(--ink)}
+.c-sched{background:color-mix(in srgb,var(--acc) 20%,transparent);color:var(--acc)}
+.c-pass,.c-offer{background:var(--s3)}.c-fail,.c-reject{background:var(--s0)}.c-got,.c-sent,.c-proc{background:var(--s1)}
+.c-none{color:var(--mute);padding-left:0}.c-noresp,.c-closed{background:var(--sn);color:var(--mute)}
+.when{display:block;font-size:12px;color:var(--mute);margin-top:4px;white-space:nowrap}
+.fb{max-width:240px;white-space:pre-line;color:var(--mute);font-size:13px}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(112px,1fr));gap:8px;margin-top:18px}
+.kpi{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 12px}.kpi b{display:block;font-size:26px;font-weight:800;line-height:1.1;font-variant-numeric:tabular-nums}.kpi span{font-size:13px;color:var(--mute)}
+.upc{list-style:none;margin:10px 0 0;padding:0;display:grid;gap:6px}.upc li{display:flex;gap:6px 12px;flex-wrap:wrap;font-size:15px}.upc time{font-weight:700;min-width:7.5em;font-variant-numeric:tabular-nums}
+.aform{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr));gap:10px}.aform .wide{grid-column:1/-1}
+.stg{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:10px;margin-top:12px}
+.stg fieldset{border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin:0;display:grid;gap:8px;background:var(--card)}.stg legend{font-weight:700;font-size:14px;padding:0 4px}
+.atools{display:flex;flex-wrap:wrap;gap:8px;align-items:end;margin-bottom:14px}.atools label{min-width:220px}`;document.head.appendChild(css)}
 const anyRated=sc=>blocks().some(b=>ratedN(b,sc,'m')>0);
 const lvl=p=>p>=75?3:p>=50?2:p>=25?1:0;
 const nameOf=r=>r.byName||r.by||'Ментор';
@@ -29,7 +55,7 @@ function q(fn){chain=chain.then(fn).catch(e=>{const c=e&&e.code;if(c==='permissi
 
 function hdr(){
   if(st.phase!=='app')return `<nav class="top"><span class="brand">AQA трекер</span></nav>`;
-  const v=st.view,links=staff()?`<a href="#students" class="${v==='students'||v==='student'?'on':''}">Студенти</a><a href="#program" class="${v==='program'?'on':''}">Програма курсу</a>${st.canEdit?`<a href="#access" class="${v==='access'?'on':''}">Доступ</a>`:''}`:`<a href="#st-${esc(st.sidSelf)}" class="${v==='student'?'on':''}">Мій прогрес</a><a href="#program" class="${v==='program'?'on':''}">Програма курсу</a>`;
+  const v=st.view,links=staff()?`<a href="#students" class="${v==='students'||v==='student'?'on':''}">Студенти</a><a href="#apps" class="${v==='apps'?'on':''}">Співбесіди</a><a href="#program" class="${v==='program'?'on':''}">Програма курсу</a>${st.canEdit?`<a href="#access" class="${v==='access'?'on':''}">Доступ</a>`:''}`:`<a href="#st-${esc(st.sidSelf)}" class="${v==='student'?'on':''}">Мій прогрес</a><a href="#apps-${esc(st.sidSelf)}" class="${v==='apps'?'on':''}">Співбесіди</a><a href="#program" class="${v==='program'?'on':''}">Програма курсу</a>`;
   return `<nav class="top"><span class="brand">AQA трекер</span>${links}<span class="ro">${esc(st.email)}</span><button class="lnk out" data-act="logout">Вийти</button></nav>`}
 const legend=()=>`<div class="legend"><span><i class="sw ln"></i>ще не оцінювали</span><span><i class="sw l0"></i>0–24%</span><span><i class="sw l1"></i>25–49%</span><span><i class="sw l2"></i>50–74%</span><span><i class="sw l3"></i>75–100%</span><span>Готовий до співбесіди: кожен блок від 70%</span></div>`;
 const engSel=(id,val)=>`<select id="${id}">${['','A1','A2','B1','B2','C1','C2'].map(x=>`<option value="${x}" ${dv(id,val||'')===x?'selected':''}>${x||'—'}</option>`).join('')}</select>`;
@@ -63,7 +89,7 @@ function vStudent(){
   const rows=groupT(ts).map(([g,xs])=>(g?`<h3 class="gh">${esc(g)} <span class="cnt">${xs.length}</span></h3>`:'')+xs.map(x=>{const v=num((sc[k]||{})[x.id]),ov=num((sc[ok]||{})[x.id]),cm=String((sc.c||{})[x.id]||''),op=st.open===x.id;
     return `<div class="trow"><div class="tn">${esc(x.name)}${cm&&!op?`<div class="cm">${esc(cm)}</div>`:''}</div><div class="rate" role="group" aria-label="${esc(x.name)}">${[0,1,2,3].map(n=>`<button class="rb ${v===n?'on l'+n:''}" data-act="rate" data-t="${esc(x.id)}" data-v="${n}" title="${SCALE[n]}" aria-pressed="${v===n}" ${canRate?'':'disabled'}>${n}</button>`).join('')}</div><div class="side"><span>${k==='m'?'Самооцінка':'Ментор'}: ${ov==null?'—':ov}</span>${S?`<button class="lnk" data-act="cmt" data-t="${esc(x.id)}">${cm?'Змінити коментар':'Коментар'}</button>`:''}${x.rec||x.task?`<button class="lnk" data-act="tx" data-t="${esc(x.id)}" aria-expanded="${st.tx===x.id}">${st.tx===x.id?'Сховати завдання':'Завдання'}</button>`:''}</div>${st.tx===x.id?infoH(x):''}${op?`<div class="cedit"><textarea id="c-${esc(x.id)}" rows="2" placeholder="Що підтягнути, посилання на матеріал">${esc(dv('c-'+x.id,cm))}</textarea><div><button class="btn" data-act="csave" data-t="${esc(x.id)}">Зберегти</button><button class="btn ghost" data-act="ccancel">Скасувати</button></div></div>`:''}</div>`}).join('')).join('');
   const ctrl=S?`<div class="seg" role="group" aria-label="Хто оцінює"><button data-act="mode" data-v="m" class="${k==='m'?'on':''}">Оцінка ментора</button><button data-act="mode" data-v="s" class="${k==='s'?'on':''}">Самооцінка</button></div>`:'<span class="sm">Ваша самооцінка. Оцінку ментора видно праворуч.</span>';
-  return `<section class="band head"><div class="wrap">${S?'<a class="back" href="#students">← Усі студенти</a>':''}<div class="hrow"><div><h1>${esc(s.name||'Без імені')}</h1><p class="sub">${meta}</p>${s.note&&!st.editing?`<p class="sub">${esc(s.note)}</p>`:''}${S&&!st.editing?`<button class="lnk" data-act="edit">Редагувати дані</button>`:''}</div><div class="score"><span class="bign">${o}%</span><div><span class="pill ${c}">${t}</span><div class="sm">самооцінка ${os}%</div></div></div></div>${edit}</div></section>
+  return `<section class="band head"><div class="wrap">${S?'<a class="back" href="#students">← Усі студенти</a>':''}<div class="hrow"><div><h1>${esc(s.name||'Без імені')}</h1><p class="sub">${meta}</p>${s.note&&!st.editing?`<p class="sub">${esc(s.note)}</p>`:''}<a class="lnk" href="#apps-${esc(s.id)}">Співбесіди (${st.apps.filter(a=>a.sid===s.id).length})</a>${S&&!st.editing?`<button class="lnk" data-act="edit">Редагувати дані</button>`:''}</div><div class="score"><span class="bign">${o}%</span><div><span class="pill ${c}">${t}</span><div class="sm">самооцінка ${os}%</div></div></div></div>${edit}</div></section>
 <section class="band"><div class="wrap"><div class="bars">${bs.map(x=>{const p=blockPct(x,sc,'m'),ps=blockPct(x,sc,'s');return `<button class="bar ${x.id===st.block?'on':''}" data-act="block" data-id="${esc(x.id)}"><span class="bn">${esc(x.name)}</span><span class="track"><span class="fm l${lvl(p)}" style="width:${p}%"></span><span class="fs" style="width:${ps}%"></span></span><span class="pv">${p}%</span><span class="cnt">${ratedN(x,sc,'m')}/${x.topics.length} тем</span></button>`}).join('')}</div><div class="legend"><span><i class="sw" style="background:linear-gradient(90deg,var(--s0),var(--s1),var(--s2),var(--s3))"></i>Оцінка ментора, колір за рівнем</span><span><i class="sw" style="background:var(--acc);height:5px"></i>Самооцінка</span><span>Натисніть на блок, щоб побачити теми</span></div></div></section>
 <section class="band" style="padding-top:0"><div class="wrap sgrid"><div><h2>${b?esc(b.name):''}</h2><div class="ctrl">${ctrl}<div class="seg" role="group" aria-label="Фільтр"><button data-act="filter" data-v="all" class="${st.filter==='all'?'on':''}">Усі</button><button data-act="filter" data-v="un" class="${st.filter==='un'?'on':''}">Неоцінені</button><button data-act="filter" data-v="weak" class="${st.filter==='weak'?'on':''}">Слабкі 0–1</button></div></div><p class="scale">0 не знає · 1 знає визначення · 2 пояснює з прикладами · 3 застосовує на практиці. Повторне натискання знімає оцінку.</p>${rows||'<p class="note">У цьому фільтрі тем немає.</p>'}</div>
 <aside class="panel"><h2>Ревʼю</h2>${S?`<label for="rvText">Підсумок зустрічі</label><textarea id="rvText" rows="4" placeholder="Що вже добре, що підтягнути, які теми далі">${esc(dv('rvText',''))}</textarea><button class="btn" data-act="rvsave">Зберегти ревʼю · ${o}%</button>`:''}<ol class="rvl">${rv.map(r=>`<li><div class="rvh"><b>${fdt(r.at)}</b><span>${esc(nameOf(r))}</span><span class="pv">${num(r.pct)??'—'}%</span></div><p>${esc(r.text)}</p>${st.canEdit?`<button class="lnk" data-act="rvdel" data-t="${esc(r.id)}">${st.arm==='rvdel'+r.id?'Точно видалити?':'Видалити'}</button>`:''}</li>`).join('')||'<li class="sm">Ревʼю ще не було.</li>'}</ol></aside></div></section>`;
@@ -80,6 +106,34 @@ function vProgram(){
 <section class="band"><div class="wrap">${grid}${sel?detail(sel):'<p class="scale" style="margin-top:14px">Натисніть на блок, щоб побачити теми всередині.</p>'}</div></section>`;
 }
 
+function appEditor(a,isNew){
+  const v=(id,def)=>esc(dv(id,def??''));
+  const sel=(id,map,cur)=>`<select id="${id}">${Object.entries(map).map(([k,l])=>`<option value="${k}" ${dv(id,cur||'')===k?'selected':''}>${l}</option>`).join('')}</select>`;
+  const studs=staff()&&isNew?`<label for="aSid">Студент<select id="aSid">${[...st.students].sort((x,y)=>String(x.name).localeCompare(String(y.name),'uk')).map(s=>`<option value="${esc(s.id)}" ${dv('aSid',st.appSid!=='all'?st.appSid:'')===s.id?'selected':''}>${esc(s.name)}</option>`).join('')}</select></label>`:'';
+  return `<div class="aform">${studs}<label for="aCo">Компанія<input id="aCo" value="${v('aCo',a.company)}" placeholder="Назва компанії"></label><label for="aPos">Позиція<input id="aPos" value="${v('aPos',a.position)}" placeholder="Junior QA Automation"></label><label for="aFmt">Формат<select id="aFmt">${['',...FMT].map(f=>`<option value="${f}" ${dv('aFmt',a.format||'')===f?'selected':''}>${f||'—'}</option>`).join('')}</select></label><label for="aDate">Дата подачі<input id="aDate" type="date" value="${v('aDate',a.applied||(isNew?today():''))}"></label><label for="aSrc">Джерело<input id="aSrc" value="${v('aSrc',a.source)}" placeholder="Djinni, DOU, LinkedIn"></label><label for="aLink">Посилання на вакансію<input id="aLink" type="url" value="${v('aLink',a.link)}" placeholder="https://"></label><label for="aSal">Зарплата / вилка<input id="aSal" value="${v('aSal',a.salary)}" placeholder="1500–1800 $"></label><label for="aRes">Результат${sel('aRes',RES,a.result)}</label></div>
+<div class="stg">${STG.map(([k,l])=>`<fieldset><legend>${l}</legend><label for="s_${k}">Статус${sel('s_'+k,SST,stOf(a,k).s)}</label><label for="d_${k}">Дата й час<input id="d_${k}" type="datetime-local" value="${v('d_'+k,stOf(a,k).d)}"></label></fieldset>`).join('')}<fieldset><legend>Тестове завдання</legend><label for="aTest">Статус${sel('aTest',TST,a.test)}</label></fieldset></div>
+<div class="aform" style="margin-top:12px"><label for="aFb" class="wide">Фідбек<textarea id="aFb" rows="2" placeholder="Що сказали, на чому зрізався">${v('aFb',a.feedback)}</textarea></label><label for="aNote" class="wide">Нотатки<textarea id="aNote" rows="2" placeholder="Стек, яке CV відправлено, контакти">${v('aNote',a.notes)}</textarea></label></div>
+<div class="acts"><button class="btn" data-act="asave" data-t="${esc(isNew?'new':a.id)}">Зберегти</button><button class="btn ghost" data-act="acancel">Скасувати</button>${!isNew?`<button class="btn ${st.arm==='adel'+a.id?'warn':'ghost'}" data-act="adel" data-t="${esc(a.id)}">${st.arm==='adel'+a.id?'Точно видалити?':'Видалити'}</button>`:''}</div>`;
+}
+function vApps(){
+  const S=staff(),sid=S?st.appSid:st.sidSelf,all=S&&sid==='all';
+  const sName=id=>{const s=st.students.find(x=>x.id===id);return s?s.name:'—'};
+  const list=st.apps.filter(a=>all||a.sid===sid).sort((x,y)=>String(y.applied||'').localeCompare(String(x.applied||''))||String(y.created||'').localeCompare(String(x.created||'')));
+  const reached=k=>list.filter(a=>stOf(a,k).s).length;
+  const kp=[['Подано',list.length],['HR',reached('hr')],['Technical',reached('tech')],['Manager',reached('mgr')],['Записано зараз',list.filter(nextIv).length],['Офери',list.filter(a=>a.result==='offer').length],['Відмови',list.filter(a=>a.result==='reject'||STG.some(([k])=>stOf(a,k).s==='fail')).length]];
+  const now=new Date(Date.now()-864e5).toISOString().slice(0,16);
+  const up=list.map(a=>({a,n:nextIv(a)})).filter(x=>x.n&&(!x.n.d||x.n.d>=now)).sort((x,y)=>String(x.n.d||'9').localeCompare(String(y.n.d||'9')));
+  const chip=(cls,t)=>`<span class="chip c-${cls}">${t}</span>`;
+  const stageCell=(a,k)=>{const o=stOf(a,k);return o.s?`${chip(o.s,SST[o.s])}${o.d?`<span class="when">${fdtm(o.d)}</span>`:''}`:chip('none','—')};
+  const head=`<tr>${all?'<th>Студент</th>':''}<th>Компанія / позиція</th><th>Подано</th><th>Записана співбесіда</th>${STG.map(([,l])=>`<th>${l}</th>`).join('')}<th>Тестове</th><th>Результат</th><th>Фідбек</th><th></th></tr>`;
+  const cols=all?11:10;
+  const rows=list.map(a=>{const n=nextIv(a),ed=st.appEdit===a.id;
+    return `<tr>${all?`<td><a class="lnk" href="#apps-${esc(a.sid)}">${esc(sName(a.sid))}</a></td>`:''}<td class="co"><b>${esc(a.company||'—')}</b><span>${esc(a.position||'')}</span><span>${[esc(a.format||''),esc(a.source||''),esc(a.salary||'')].filter(Boolean).join(' · ')}</span>${/^https:\/\//.test(a.link||'')?`<a href="${esc(a.link)}" target="_blank" rel="noopener">вакансія ↗</a>`:''}</td><td>${fd(a.applied)||'—'}</td><td>${n?`${chip('sched','Так · '+n.l)}${n.d?`<span class="when">${fdtm(n.d)}</span>`:''}`:chip('none','Ні')}</td>${STG.map(([k])=>`<td>${stageCell(a,k)}</td>`).join('')}<td>${a.test?chip(a.test,TST[a.test]):chip('none','—')}</td><td>${chip(a.result||'proc',RES[a.result||''])}</td><td><div class="fb">${esc(a.feedback||'')}</div></td><td><button class="lnk" data-act="aedit" data-t="${esc(a.id)}">${ed?'Згорнути':'Редагувати'}</button></td></tr>${ed?`<tr class="ed"><td colspan="${cols}">${appEditor(a,false)}</td></tr>`:''}`}).join('');
+  const filter=S?`<div class="atools"><label for="appSid">Студент<select id="appSid" data-act-change="appsid"><option value="all" ${all?'selected':''}>Усі студенти</option>${[...st.students].sort((x,y)=>String(x.name).localeCompare(String(y.name),'uk')).map(s=>`<option value="${esc(s.id)}" ${sid===s.id?'selected':''}>${esc(s.name)}</option>`).join('')}</select></label>${!all?`<a class="lnk" href="#st-${esc(sid)}">Картка студента →</a>`:''}</div>`:'';
+  const title=all?'Співбесіди студентів':(S?'Співбесіди: '+esc(sName(sid)):'Мої співбесіди');
+  return `<section class="band head"><div class="wrap">${filter}<div class="hrow"><div><h1>${title}</h1><p class="sub">Кожна компанія проходить три етапи: HR, Technical, Manager. «Записана співбесіда» показує найближчий запланований етап.</p></div><button class="btn" data-act="anew">Додати компанію</button></div><div class="kpis">${kp.map(([l,n])=>`<div class="kpi"><b>${n}</b><span>${l}</span></div>`).join('')}</div>${up.length?`<h2 style="margin-top:22px">Найближчі співбесіди</h2><ul class="upc">${up.map(({a,n})=>`<li><time>${n.d?fdtm(n.d):'дата не вказана'}</time><span><b>${esc(a.company||'—')}</b> · ${n.l}${all?' · '+esc(sName(a.sid)):''}</span></li>`).join('')}</ul>`:''}</div></section>
+<section class="band"><div class="wrap">${st.appEdit==='new'?`<div class="panel" style="margin-bottom:18px"><h2>Нова компанія</h2>${appEditor({},true)}</div>`:''}${list.length?`<div class="scroll"><table class="atab"><thead>${head}</thead><tbody>${rows}</tbody></table></div>`:`<p class="note">${st.ld.a?'Ще немає жодної компанії. Натисніть «Додати компанію».':'Завантаження…'}</p>`}</div></section>`;
+}
 function vAccess(){
   const owner=String(CFG.ownerEmail||'').toLowerCase();
   const us=[...st.users].sort((a,b)=>(a.role+a.id).localeCompare(b.role+b.id));
@@ -101,6 +155,7 @@ function render(){
   else if(st.view==='access'&&st.canEdit)body=vAccess();
   else if(!st.cur)body=msg(st.timeout?'Дані поки недоступні. Перевірте зʼєднання.':st.ld.c?(st.canEdit?'Програму курсу ще не імпортовано. Відкрийте вкладку «Доступ».':'Програму курсу ще не додано.'):'Завантаження…');
   else if(st.view==='program')body=vProgram();
+  else if(st.view==='apps')body=vApps();
   else if(st.view==='student')body=vStudent();
   else body=vStudents();
   $('#app').innerHTML=hdr()+body;
@@ -108,9 +163,11 @@ function render(){
 }
 
 function route(){const h=location.hash.slice(1);st.editing=false;st.arm=null;st.open=null;st.tx=null;
-  if(st.phase==='app'&&!staff()&&h!=='program'&&h!=='st-'+st.sidSelf){location.hash='st-'+st.sidSelf;return}
+  if(st.phase==='app'&&!staff()&&h!=='program'&&h!=='st-'+st.sidSelf&&h!=='apps-'+st.sidSelf){location.hash=h==='apps'?'apps-'+st.sidSelf:'st-'+st.sidSelf;return}
+  st.appEdit=null;
   if(h==='program')st.view='program';
   else if(h==='access')st.view='access';
+  else if(h==='apps'||h.startsWith('apps-')){st.view='apps';st.appSid=h==='apps'?'all':h.slice(5)}
   else if(h.startsWith('st-')){st.view='student';const id=h.slice(3);if(st.sid!==id){st.sid=id;st.block=null;st.filter='all';delete st.d.rvText}}
   else st.view='students';
   render();window.scrollTo(0,0)}
@@ -139,6 +196,16 @@ function addUser(){const email=($('#uEmail').value||'').trim().toLowerCase(),rol
   if(role==='student'&&!sid){toast('Для студента оберіть його картку');return}
   ['uEmail','uSid'].forEach(k=>delete st.d[k]);$('#uEmail').value='';
   q(()=>db.collection('users').doc(email).set(role==='student'?{role,sid}:{role}))}
+const AF=['aCo','aPos','aFmt','aDate','aSrc','aLink','aSal','aRes','aTest','aFb','aNote','aSid',...STG.flatMap(([k])=>['s_'+k,'d_'+k])];
+function clearAF(){AF.forEach(k=>delete st.d[k])}
+function saveApp(id){const g=k=>{const e=document.getElementById(k);return e?String(e.value||'').trim():''};
+  const company=g('aCo');if(!company){toast('Вкажіть компанію');return}
+  const link=g('aLink');if(link&&!/^https:\/\//.test(link)){toast('Посилання має починатися з https://');return}
+  const data={company,position:g('aPos'),format:g('aFmt'),applied:g('aDate'),source:g('aSrc'),link,salary:g('aSal'),result:g('aRes'),test:g('aTest'),feedback:g('aFb'),notes:g('aNote'),st:Object.fromEntries(STG.map(([k])=>[k,{s:g('s_'+k),d:g('d_'+k)}])),updated:new Date().toISOString()};
+  clearAF();st.appEdit=null;
+  if(id==='new'){const sid=staff()?(g('aSid')||(st.appSid!=='all'?st.appSid:'')):st.sidSelf;if(!sid){toast('Оберіть студента');return}
+    data.sid=sid;data.created=new Date().toISOString();data.by=st.email;render();q(()=>db.collection('applications').add(data))}
+  else{render();q(()=>db.collection('applications').doc(id).update(data))}}
 async function importSeed(){const f=$('#seedFile')&&$('#seedFile').files[0];if(!f){toast('Оберіть файл seed.json');return}
   try{const d=JSON.parse(await f.text());if(!d.curriculum||!Array.isArray(d.curriculum.blocks))throw new Error('format');
     const b=db.batch();b.set(db.doc('meta/curriculum'),d.curriculum);
@@ -148,9 +215,10 @@ async function importSeed(){const f=$('#seedFile')&&$('#seedFile').files[0];if(!
     await b.commit();toast('Дані імпортовано')}catch(e){console.error(e);toast(e&&e.code==='permission-denied'?'Немає прав на імпорт':'Не вдалося прочитати файл')}}
 
 document.addEventListener('click',e=>{const el=e.target.closest('[data-act]');if(!el)return;const a=el.dataset.act,t=el.dataset.t;
-  if(a==='del'||a==='udel'||a==='rvdel'){const key=a==='del'?'del':a+t;if(st.arm!==key){st.arm=key;render();return}st.arm=null;
+  if(a==='del'||a==='udel'||a==='rvdel'||a==='adel'){const key=a==='del'?'del':a+t;if(st.arm!==key){st.arm=key;render();return}st.arm=null;
     if(a==='del')return delStudent();
     if(a==='udel')return q(()=>db.collection('users').doc(t).delete());
+    if(a==='adel'){st.appEdit=null;clearAF();return q(()=>db.collection('applications').doc(t).delete())}
     return q(()=>db.collection('reviews').doc(t).delete())}
   st.arm=null;
   switch(a){
@@ -170,10 +238,14 @@ document.addEventListener('click',e=>{const el=e.target.closest('[data-act]');if
   case 'edit':st.editing=!st.editing;['eName','eStart','eEng','eNote'].forEach(k=>delete st.d[k]);render();break;
   case 'esave':saveEdit();break;
   case 'import':importSeed();break;
+  case 'anew':clearAF();st.appEdit=st.appEdit==='new'?null:'new';render();break;
+  case 'aedit':clearAF();st.appEdit=st.appEdit===t?null:t;render();break;
+  case 'acancel':clearAF();st.appEdit=null;render();break;
+  case 'asave':saveApp(t);break;
   }});
 document.addEventListener('submit',e=>{e.preventDefault();const f=e.target.dataset.form;if(f==='add')addStudent();if(f==='user')addUser()});
 document.addEventListener('input',e=>{if(e.target.id)st.d[e.target.id]=e.target.value});
-document.addEventListener('change',e=>{const el=e.target;if(el.id&&el.tagName==='SELECT')st.d[el.id]=el.value});
+document.addEventListener('change',e=>{const el=e.target;if(el.id==='appSid'){location.hash=el.value==='all'?'apps':'apps-'+el.value;return}if(el.id&&el.tagName==='SELECT')st.d[el.id]=el.value});
 
 function loaded(k,snap){st.ld[k]=1;if(allLoaded()&&!snap.metadata.fromCache){clearTimeout(timer);st.timeout=false}render()}
 function fail(e){console.error(e);st.err=e&&e.code==='permission-denied'?'Немає прав на перегляд цих даних. Зверніться до адміністратора курсу.':'Не вдалося завантажити дані. Оновіть сторінку пізніше.';render()}
@@ -187,11 +259,13 @@ function subscribe(){
     on(db.collection('scores'),s=>{const o={};s.docs.forEach(d=>{o[d.id]=d.data()});st.scores=o},'sc');
     on(db.collection('reviews'),s=>{st.reviews=byAt(docs(s))},'r');
     if(st.canEdit)on(db.collection('users'),s=>{st.users=docs(s)});
+    on(db.collection('applications'),s=>{st.apps=docs(s);st.ld.a=1});
   }else{
     const sid=st.sidSelf;
     on(db.collection('students').doc(sid),s=>{st.students=s.exists?[Object.assign({},s.data(),{id:s.id})]:[]},'s');
     on(scoreRef(sid),s=>{st.scores=s.exists?{[sid]:s.data()}:{}},'sc');
     on(db.collection('reviews').where('sid','==',sid),s=>{st.reviews=byAt(docs(s))},'r');
+    on(db.collection('applications').where('sid','==',sid),s=>{st.apps=docs(s);st.ld.a=1});
   }
   timer=setTimeout(()=>{if(!allLoaded()){st.timeout=true;render()}},10000);
 }
@@ -203,7 +277,7 @@ else{
   firebase.initializeApp(fb);auth=firebase.auth();db=firebase.firestore();FV=firebase.firestore.FieldValue;
   auth.onAuthStateChanged(async u=>{
     unsubs.forEach(f=>f());unsubs=[];clearTimeout(timer);
-    Object.assign(st,{role:'',sidSelf:null,cur:null,students:[],scores:{},reviews:[],users:[],ld:{},err:'',timeout:false,d:{}});
+    Object.assign(st,{role:'',sidSelf:null,cur:null,students:[],scores:{},reviews:[],users:[],apps:[],appEdit:null,ld:{},err:'',timeout:false,d:{}});
     if(!u){st.phase='login';render();return}
     st.email=String(u.email||'').toLowerCase();st.phase='loading';render();
     const owner=st.email===String(CFG.ownerEmail).toLowerCase();
